@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/../shared/common.sh"
 
 TAG="${INPUT_TAG:?tag required}"
 MAJOR="${INPUT_MAJOR:?major required}"
 
 if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-  echo "::error::Invalid tag: ${TAG}" >&2
-  exit 1
+  die "Invalid tag: ${TAG}"
 fi
 if [[ ! "${MAJOR}" =~ ^v[0-9]+$ ]]; then
-  echo "::error::Invalid major tag: ${MAJOR}" >&2
-  exit 1
+  die "Invalid major tag: ${MAJOR}"
 fi
 
 git fetch origin "refs/tags/${TAG}:refs/tags/${TAG}"

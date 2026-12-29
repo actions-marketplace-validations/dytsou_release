@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { readPackageMeta } from "./read-package-meta.mjs";
+import { readPackageMeta } from "../../lib/registry/read-package-meta.mjs";
 
 test("readPackageMeta reads scoped name and version", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "release-meta-"));

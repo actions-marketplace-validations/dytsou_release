@@ -10,7 +10,7 @@ import {
   assertSafeRelativePath,
   assertSemverVersion,
   redactTokenShapes,
-} from "./validate.mjs";
+} from "../../lib/shared/validate.mjs";
 
 test("assertNpmPackageName", () => {
   assert.equal(assertNpmPackageName("@dytsou/demo"), "@dytsou/demo");

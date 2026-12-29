@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Normalize resolve/sync step outputs into a single meta step (safe multiline body).
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/../shared/common.sh"
 
 write_multiline() {
   local key="$1"
@@ -21,8 +22,7 @@ write_line() {
   local key="$1"
   local value="$2"
   if [[ "${value}" == *$'\n'* || "${value}" == *$'\r'* ]]; then
-    echo "::error::${key} must be a single line" >&2
-    exit 1
+    die "${key} must be a single line"
   fi
   printf '%s=%s\n' "${key}" "${value}" >>"${GITHUB_OUTPUT}"
 }

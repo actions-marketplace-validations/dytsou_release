@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { resolvePnpmVersion } from "./resolve-pnpm-version.mjs";
+import { resolvePnpmVersion } from "../../lib/registry/resolve-pnpm-version.mjs";
 
 test("resolvePnpmVersion prefers explicit input", () => {
   assert.equal(resolvePnpmVersion({ inputVersion: "9.15.0" }), "9.15.0");

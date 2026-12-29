@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { expandBody, resolveTag } from "./resolve-tag.mjs";
+import { expandBody, resolveTag } from "../../lib/release/resolve-tag.mjs";
 
 test("resolveTag accepts vX.Y.Z", () => {
   assert.deepEqual(resolveTag({ tagInput: "v2.5.2" }), {

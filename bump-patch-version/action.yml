@@ -1,13 +1,21 @@
 name: Bump Patch Version
-description: Bump package.json patch version and open a pull request.
+description: Bump the patch version of package.json or pyproject.toml files and open a pull request.
 branding:
   icon: arrow-up
   color: blue
 
 inputs:
+  ecosystems:
+    description: Comma-separated ecosystems to bump. npm reads package-json-path; python reads pyproject-path; json reads json-path. Only the listed ecosystems are bumped. Supported - npm, python, json.
+    default: npm
   package-json-path:
-    description: Path to package.json relative to the workspace
+    description: Path(s) to package.json files for the npm ecosystem, relative to the workspace. Separate several with newlines or commas.
     default: package.json
+  pyproject-path:
+    description: Path(s) to pyproject.toml files for the python ecosystem, relative to the workspace. Separate several with newlines or commas. A sibling uv.lock is updated too.
+    default: pyproject.toml
+  json-path:
+    description: Path(s) for the json ecosystem, relative to the workspace. Each is a file, or file#dotted.key naming the string version to bump (default key version), e.g. public/.well-known/mcp/server-card.json#serverInfo.version. Separate several with newlines or commas; other keys are left alone.
   base-branch:
     description: Base branch for the tag-ahead check and pull request
     default: main
@@ -17,11 +25,19 @@ inputs:
   token:
     description: Token for creating the pull request
     default: ${{ github.token }}
+  uv-version:
+    description: Optional. uv version that runs uv lock --check on a rewritten uv.lock (python ecosystem). Leave empty to skip the check.
+  node-version:
+    description: Node.js version for the helper scripts. Empty (default) uses the runner's Node.js; set a version to install it with actions/setup-node before the first node step.
+    default: ""
 
 outputs:
   version:
-    description: New package.json version after the patch bump
+    description: New version of the first version file after the patch bump
     value: ${{ steps.bump.outputs.version }}
+  versions:
+    description: "Each bumped version file and its new version, one per line (path: version)"
+    value: ${{ steps.bump.outputs.versions }}
   pull-request-url:
     description: URL of the created pull request (empty if none)
     value: ${{ steps.pr.outputs.pull-request-url }}
@@ -29,23 +45,55 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Setup Node.js
+      if: inputs.node-version != ''
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ inputs.node-version }}
+
     - name: Ensure base branch has commits after latest tag
       shell: bash
       env:
         INPUT_BASE_BRANCH: ${{ inputs.base-branch }}
-      run: bash "${{ github.action_path }}/../lib/ensure-commits-after-tag.sh"
+      run: bash "${{ github.action_path }}/../lib/bump/ensure-commits-after-tag.sh"
 
-    - name: Bump package.json patch version
+    - name: Bump patch version(s)
       id: bump
       shell: bash
       env:
+        INPUT_ECOSYSTEMS: ${{ inputs.ecosystems }}
         INPUT_PACKAGE_JSON_PATH: ${{ inputs.package-json-path }}
+        INPUT_PYPROJECT_PATH: ${{ inputs.pyproject-path }}
+        INPUT_JSON_PATH: ${{ inputs.json-path }}
         GITHUB_WORKSPACE: ${{ github.workspace }}
-      run: node "${{ github.action_path }}/../lib/bump-package-json.mjs"
+      run: node "${{ github.action_path }}/../lib/bump/bump-package-json.mjs"
+
+    - name: Set up uv
+      if: steps.bump.outputs.uv_lock_dirs != '' && inputs.uv-version != ''
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: ${{ inputs.uv-version }}
+
+    - name: Check bumped uv.lock with uv
+      if: steps.bump.outputs.uv_lock_dirs != '' && inputs.uv-version != ''
+      shell: bash
+      env:
+        UV_LOCK_DIRS: ${{ steps.bump.outputs.uv_lock_dirs }}
+      run: |
+        set -euo pipefail
+        while IFS= read -r dir; do
+          [ -n "$dir" ] || continue
+          (cd "$GITHUB_WORKSPACE/$dir" && uv lock --check)
+        done <<< "$UV_LOCK_DIRS"
+
+    - name: Warn that uv.lock was not checked
+      if: steps.bump.outputs.uv_lock_dirs != '' && inputs.uv-version == ''
+      shell: bash
+      run: echo "::warning::uv.lock was rewritten but uv-version is not set, so uv lock --check was skipped"
 
     - name: Create Pull Request
       id: pr
-      uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8
+      uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
       with:
         token: ${{ inputs.token }}
         base: ${{ inputs.base-branch }}
@@ -55,6 +103,10 @@ runs:
         title: "chore: bump version to ${{ steps.bump.outputs.version }}"
         labels: ${{ inputs.labels }}
         body: |
-          This PR bumps the **patch** version in `${{ inputs.package-json-path }}`.
+          This PR bumps the **patch** version in each of these version files:
+
+          ```text
+          ${{ steps.bump.outputs.versions }}
+          ```
 
           Triggered from [bump-patch-version](https://github.com/${{ github.repository }}/actions/workflows/bump-patch-version.yml).

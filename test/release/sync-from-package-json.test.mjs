@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveTag } from "./resolve-tag.mjs";
-import { isPrereleaseVersion } from "./sync-from-package-json.mjs";
+import { resolveTag } from "../../lib/release/resolve-tag.mjs";
+import { isPrereleaseVersion } from "../../lib/release/sync-from-package-json.mjs";
 
 test("resolveTag used by sync path", () => {
   assert.equal(resolveTag({ tagInput: "v2.5.2" }).tag, "v2.5.2");
